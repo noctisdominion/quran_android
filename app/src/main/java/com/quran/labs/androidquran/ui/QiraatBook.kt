@@ -4,7 +4,6 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,15 +11,12 @@ import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.service.download.QalunFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import kotlin.math.roundToInt
 
 /** One specific study edition. Pages and highlights are independent of the active Madani data. */
@@ -52,7 +48,11 @@ internal data class StudyRegion(
   fun contains(px: Float, py: Float) = px >= x && px < x + width && py >= y && py < y + height
 }
 
-internal class StudyDocument(file: File) : AutoCloseable {
+internal interface StudyDocument : AutoCloseable {
+  suspend fun render(number: Int, targetWidth: Int): Bitmap
+}
+
+internal class LocalStudyDocument(file: File, private val singlePage: Boolean = false) : StudyDocument {
   private val renderer: PdfRenderer
   private var closed = false
 
@@ -64,17 +64,19 @@ internal class StudyDocument(file: File) : AutoCloseable {
       fd.close()
       throw failure
     }
-    if (renderer.pageCount != QalunEdition.PDF_COUNT) {
+    if (renderer.pageCount != (if (singlePage) 1 else QalunEdition.PDF_COUNT)) {
       renderer.close()
       throw IOException("Unexpected PDF page count")
     }
   }
 
   // PdfRenderer allows only one open page. Serialize work away from the UI thread.
+  override suspend fun render(number: Int, targetWidth: Int): Bitmap = renderLocal(number, targetWidth)
+
   @Synchronized
-  fun render(number: Int, targetWidth: Int): Bitmap {
+  private fun renderLocal(number: Int, targetWidth: Int): Bitmap {
     check(!closed)
-    renderer.openPage(QalunEdition.pdfIndex(number)).use { page ->
+    renderer.openPage(if (singlePage) 0 else QalunEdition.pdfIndex(number)).use { page ->
       val w = targetWidth.coerceIn(640, 1600)
       val h = (w * page.height.toDouble() / page.width).roundToInt()
       val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -106,61 +108,28 @@ class QiraatBook(application: Application) : AndroidViewModel(application) {
   private var active: StudyDocument? = null
   internal val installed: Boolean get() = file.length() == QalunFile.BYTES
 
-  internal fun open(source: Uri? = null) {
-    if (current.value !is StudyState.Choose) return
+  internal fun open(online: Boolean = false) {
+    val switching = active is QalunStream && !online && installed
+    if (current.value is StudyState.Loading || (active != null && !switching)) return
     current.value = StudyState.Loading
     viewModelScope.launch {
       var pending: StudyDocument? = null
       try {
         withContext(Dispatchers.IO) {
-          if (source != null) importEdition(source)
-          pending = StudyDocument(file)
+          pending = if (online) QalunStream(getApplication<Application>()) else LocalStudyDocument(file)
         }
         val book = checkNotNull(pending)
+        active?.close()
         active = book
         pending = null
         current.value = StudyState.Reading(book)
       } catch (e: CancellationException) {
         throw e
-      } catch (_: WrongEdition) {
-        current.value = StudyState.Choose(R.string.qiraat_wrong)
       } catch (_: Exception) {
-        current.value = StudyState.Choose(R.string.qiraat_failed)
+        current.value = active?.let { StudyState.Reading(it) } ?: StudyState.Choose(R.string.qiraat_failed)
       } finally {
         pending?.close()
       }
-    }
-  }
-
-  private class WrongEdition : IOException()
-
-  // Copy via the system picker. No persistent access grant, network or shared file path.
-  private suspend fun importEdition(source: Uri) {
-    val temp = File.createTempFile("import-", ".tmp", file.parentFile)
-    try {
-      val digest = MessageDigest.getInstance("SHA-256")
-      var size = 0L
-      val input = getApplication<Application>().contentResolver.openInputStream(source)
-        ?: throw IOException("File unavailable")
-      input.use {
-        temp.outputStream().buffered().use { output ->
-          val bytes = ByteArray(65536)
-          while (true) {
-            currentCoroutineContext().ensureActive()
-            val n = input.read(bytes)
-            if (n < 0) break
-            size += n
-            if (size > QalunFile.BYTES) throw WrongEdition()
-            digest.update(bytes, 0, n)
-            output.write(bytes, 0, n)
-          }
-        }
-      }
-      val hash = digest.digest().joinToString("") { "%02x".format(it) }
-      if (size != QalunFile.BYTES || hash != QalunFile.SHA256) throw WrongEdition()
-      if (!temp.renameTo(file)) throw IOException("Cannot save edition")
-    } finally {
-      temp.delete()
     }
   }
 

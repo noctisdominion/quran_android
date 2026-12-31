@@ -7,6 +7,7 @@ internal object QalunFile {
   const val KEY = "qalun_tayyiba_v1"
   const val NAME = "$KEY.pdf"
   const val URL = "https://github.com/noctisdominion/quran_android/releases/download/qalun-v1/qalun.pdf"
+  const val STREAM_URL = "https://github.com/noctisdominion/quran_android/releases/download/qalun-v1/qalun-pages.zip"
   const val BYTES = 204832864L
   const val SHA256 = "8515ca0a612e3837170d8e5825abd2887fddd0021ad7ab5a93948f37d289567f"
 
