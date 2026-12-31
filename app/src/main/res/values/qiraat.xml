@@ -34,4 +34,6 @@
   <string name="qiraat_no_surah">No matching surah</string>
   <string name="qiraat_page_short">Page %1$s</string>
   <string name="qiraat_pair">%1$s · %2$s</string>
+  <string name="qiraat_night">Night reading</string>
+  <string name="qiraat_no_translation">Translations are unavailable for this Qalun edition. Its verse boundaries need to be matched first.</string>
 </resources>

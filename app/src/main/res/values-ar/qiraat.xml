@@ -33,4 +33,6 @@
   <string name="qiraat_no_surah">لا توجد سورة مطابقة</string>
   <string name="qiraat_page_short">صفحة %1$s</string>
   <string name="qiraat_pair">%1$s · %2$s</string>
+  <string name="qiraat_night">القراءة الليلية</string>
+  <string name="qiraat_no_translation">لا تتوفر ترجمة لهذه النسخة من مصحف قالون حاليًا. يلزم أولًا مطابقة مواضع الآيات مع الترجمة.</string>
 </resources>

@@ -44,12 +44,10 @@ internal class QiraatReaderControls(private val activity: QiraatActivity) {
     bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     bottom.addView(QiraatAudioBar(
       activity, activity.getString(R.string.qiraat_qalun_short), activity.getString(R.string.qiraat_no_audio),
-      activity.getString(R.string.menu_settings),
       showReciters = {
         AlertDialog.Builder(activity).setTitle(R.string.qiraat_recitation)
           .setMessage(R.string.qiraat_no_audio).setPositiveButton(android.R.string.ok, null).show()
-      },
-      showSettings = ::settings
+      }
     ))
   }
 
@@ -58,7 +56,6 @@ internal class QiraatReaderControls(private val activity: QiraatActivity) {
       WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
     )
     top.setPadding(safe.left, safe.top, safe.right, 0)
-    bottom.setPadding(safe.left, 0, safe.right, safe.bottom)
     home.setPadding(safe.left, safe.top, safe.right, safe.bottom)
   }
 
@@ -115,13 +112,16 @@ internal class QiraatReaderControls(private val activity: QiraatActivity) {
     })
   }
 
-  fun title(page: Int) = QalunIndex.surahsForPage(page).joinToString(" · ") { names[it - 1] }
-
-  fun subtitle(page: Int): String {
-    val juz = activity.getString(R.string.juz2_description, QuranUtils.getLocalizedNumber(QalunIndex.juzForPage(page)))
-    val number = activity.getString(R.string.qiraat_page_short, QuranUtils.getLocalizedNumber(page))
-    return activity.getString(R.string.qiraat_pair, number, juz)
+  fun title(page: Int): String {
+    val sep = activity.getString(R.string.comma) + " "
+    val label = QalunIndex.surahsForPage(page).joinToString(sep) { names[it - 1] }
+    return activity.getString(R.string.quran_sura_title, label)
   }
+
+  fun subtitle(page: Int): String = activity.getString(
+    R.string.page_description, QuranUtils.getLocalizedNumber(page),
+    QuranUtils.getLocalizedNumber(QalunIndex.juzForPage(page))
+  )
 
   // The app's regular text search uses a different ayah database. Restrict results to
   // names and numbers that can be resolved using this edition's own destinations.

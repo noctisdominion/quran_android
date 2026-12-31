@@ -97,4 +97,46 @@ class QalunEditionTest {
     assertEquals("alala", QalunIndex.searchKey("Al-Aʿlā"))
     assertEquals(114, QalunIndex.searchKey(" ١١٤ ").toInt())
   }
+
+  @Test fun dualPageOrderAndRotationPreserveBothSides() {
+    val spreads = QalunLayout(true)
+    val single = QalunLayout(false)
+    assertEquals(302, spreads.count)
+    assertEquals(604, single.count)
+    assertEquals(listOf(2, 1), spreads.pagesFromLeft(301))
+    assertEquals(listOf(78, 77), spreads.pagesFromLeft(263))
+    assertEquals(listOf(604, 603), spreads.pagesFromLeft(0))
+    for (page in 1..604) {
+      val position = spreads.position(page)
+      val fromLeft = spreads.pagesFromLeft(position)
+      assertEquals(page, fromLeft[page % 2])
+      val focused = spreads.focusedPage(position, page)
+      assertEquals(page, focused)
+      assertEquals(listOf(page), single.pagesFromLeft(single.position(focused)))
+      if (position > 0) assertEquals(fromLeft.last() + 2, spreads.focusedPage(position - 1, page))
+    }
+  }
+
+  @Test fun portraitTrimsOnlyTheMeasuredBlankMargins() {
+    val raw = java.io.File("src/main/res/raw/qalun_margins.txt").readLines()
+    val all = QalunMargins.parse(raw)
+    assertEquals(604, all.size)
+    assertEquals(QalunMargins(77, 277), all[2])
+    assertEquals(0, all[600].right)
+    all.forEach { margins ->
+      val fit = margins.fit(1080, 2400, 1548, 2189)
+      assertEquals(0f, fit.x + margins.left * fit.scale, 0.01f)
+      assertEquals(1080f, fit.x + (1548 - margins.right) * fit.scale, 0.01f)
+      assertTrue(fit.y >= 0 && fit.y + 2189 * fit.scale <= 2400.01f)
+    }
+  }
+
+  @Test fun landscapeFitsTheWholePrintedSheetWithoutStretching() {
+    for (width in listOf(470, 766, 1168)) {
+      val fit = QalunMargins.FULL.fit(width, 1080, 1548, 2189)
+      assertTrue(fit.x >= -0.01f && fit.y >= -0.01f)
+      assertEquals(width.toFloat(), 2 * fit.x + 1548 * fit.scale, 0.01f)
+      assertEquals(1080f, 2 * fit.y + 2189 * fit.scale, 0.01f)
+    }
+  }
 }

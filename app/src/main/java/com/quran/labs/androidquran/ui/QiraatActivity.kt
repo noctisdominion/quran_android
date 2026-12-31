@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
+import android.preference.PreferenceManager
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.Menu
@@ -27,13 +30,16 @@ import androidx.viewpager.widget.ViewPager
 import com.quran.labs.androidquran.HelpActivity
 import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
+import com.quran.labs.androidquran.data.Constants
 import com.quran.labs.androidquran.service.QuranDownloadService
 import com.quran.labs.androidquran.service.download.QalunFile
 import com.quran.labs.androidquran.service.util.DefaultDownloadReceiver
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.ProgressIntent
 import com.quran.labs.androidquran.service.util.ServiceIntentHelper
+import com.quran.labs.androidquran.util.OrientationLockUtils
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.labs.androidquran.view.SlidingTabLayout
+import com.quran.mobile.feature.pagetheme.PageThemeConstants
 import kotlinx.coroutines.launch
 
 class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownloadListener {
@@ -46,7 +52,10 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   private lateinit var pager: ViewPager
   private lateinit var controls: QiraatReaderControls
   private val settings by lazy { QuranSettings.getInstance(this) }
-  private val themeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshTheme() }
+  private val themeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    if (key == Constants.PREF_DUAL_PAGE_ENABLED) syncLayout()
+    refreshTheme()
+  }
   private lateinit var index: View
   private var document: StudyDocument? = null
   private var reading = false
@@ -94,7 +103,8 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     }
     pager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
       override fun onPageSelected(position: Int) {
-        if (reading) updatePage(QalunEdition.page(position))
+        val layout = (pager.adapter as? QiraatPages)?.layout ?: return
+        if (reading) updatePage(layout.focusedPage(position, page))
       }
     })
     onBackPressedDispatcher.addCallback(this) {
@@ -173,6 +183,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   override fun onResume() {
     super.onResume()
     settings.registerPreferencesListener(themeListener)
+    syncLayout()
     refreshTheme()
   }
 
@@ -181,9 +192,47 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     super.onPause()
   }
 
+  // Read the same preference as the regular reader, including its tablet default.
+  private fun dualPages(): Boolean =
+    resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+      PreferenceManager.getDefaultSharedPreferences(this).getBoolean(
+        Constants.PREF_DUAL_PAGE_ENABLED, resources.getBoolean(R.bool.use_tablet_interface_by_default)
+      )
+
+  private fun syncLayout() {
+    if (!reading || document == null) return
+    val config = resources.configuration
+    if (OrientationLockUtils.isOrientationLockSupported(config)) {
+      val orientation = when {
+        !settings.isLockOrientation -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        settings.isLandscapeOrientation -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+      }
+      if (requestedOrientation != orientation) requestedOrientation = orientation
+    }
+    val dual = dualPages()
+    if ((pager.adapter as? QiraatPages)?.layout?.dual == dual) return
+    val target = page
+    pager.adapter = QiraatPages(checkNotNull(document), lifecycleScope, this, QalunLayout(dual),
+      onFocusPage = { selected ->
+        if (reading && page != selected) updatePage(selected)
+      },
+      toggleToolbar = controls::toggle
+    )
+    goToPage(target)
+  }
+
+  private fun goToPage(target: Int) {
+    val layout = (pager.adapter as? QiraatPages)?.layout ?: return
+    page = target
+    pager.setCurrentItem(layout.position(target), false)
+    updatePage(target)
+  }
+
   private fun refreshTheme() {
     pager.setBackgroundColor(settings.pageThemeBackgroundColor)
     (pager.adapter as? QiraatPages)?.refreshTheme()
+    if (reading) invalidateOptionsMenu()
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -241,6 +290,9 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     reading = false
     prefs.edit().putBoolean("reading", false).apply()
     controls.showHome()
+    if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
     supportActionBar?.setTitle(R.string.qiraat_edition)
     pager.visibility = View.GONE
     pager.keepScreenOn = false
@@ -266,18 +318,16 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   }
 
   private fun openPage(target: Int) {
-    val current = document ?: return
+    if (document == null) return
     reading = true
     index.visibility = View.GONE
     pager.visibility = View.VISIBLE
     pager.keepScreenOn = true
     controls.showReader()
     supportActionBar?.setHomeActionContentDescription(R.string.qiraat_index)
-    if (pager.adapter == null) {
-      pager.adapter = QiraatPages(current, lifecycleScope, this, controls::toggle)
-    }
-    pager.setCurrentItem(QalunEdition.position(target), false)
-    updatePage(target)
+    page = target
+    syncLayout()
+    goToPage(target)
     if (!prefs.getBoolean("tip", false)) {
       Toast.makeText(this, R.string.qiraat_pilot, Toast.LENGTH_LONG).show()
       prefs.edit().putBoolean("tip", true).apply()
@@ -301,23 +351,28 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
 
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
     menu.add(0, REGULAR, 0, R.string.qiraat_regular)
-    if (document != null) {
-      if (reading) {
-        val marked = page.toString() in bookmarks
-        menu.action(MARK, 1, if (marked) R.string.qiraat_remove else R.string.qiraat_save,
-          if (marked) R.drawable.ic_bookmark_filled_24 else R.drawable.ic_bookmark_outline_24, always = true)
-      } else {
-        menu.action(RESUME, 1, R.string.menu_jump_last_page, R.drawable.ic_goto_quran)
+    if (document == null) return true
+    if (reading) {
+      val marked = page.toString() in bookmarks
+      menu.action(MARK, 1, if (marked) R.string.qiraat_remove else R.string.qiraat_save,
+        if (marked) R.drawable.ic_bookmark_filled_24 else R.drawable.ic_bookmark_outline_24, always = true)
+      menu.action(R.id.goto_translation, 2, R.string.menu_translation, R.drawable.ic_translation)
+      menu.add(0, R.id.search, 3, R.string.menu_search)
+      menu.add(0, NIGHT, 4, R.string.qiraat_night).apply {
+        isCheckable = true
+        isChecked = settings.isNightMode
       }
+      menu.add(0, JUMP, 5, R.string.menu_jump)
+    } else {
+      menu.action(RESUME, 1, R.string.menu_jump_last_page, R.drawable.ic_goto_quran)
       menu.action(R.id.search, 2, R.string.qiraat_search, R.drawable.ic_ab_search)
-      if (reading) menu.action(R.id.page_theme, 3, com.quran.mobile.feature.pagetheme.R.string.prefs_page_theme_title, R.drawable.ic_page_theme)
-      menu.add(0, JUMP, 4, R.string.menu_jump)
-      if (reading) menu.add(0, INDEX, 5, R.string.qiraat_index)
-      menu.add(0, SAVED, 6, R.string.menu_bookmarks)
-      if (online) menu.add(0, DOWNLOAD, 7, R.string.qiraat_download_offline)
-      menu.add(0, R.id.settings, 8, R.string.menu_settings)
-      menu.add(0, R.id.help, 9, R.string.menu_help)
+      menu.add(0, JUMP, 3, R.string.menu_jump)
     }
+    menu.add(0, R.id.settings, 6, R.string.menu_settings)
+    menu.add(0, R.id.help, 7, R.string.menu_help)
+    menu.add(0, R.id.page_theme, 8, com.quran.mobile.feature.pagetheme.R.string.prefs_page_theme_title)
+    menu.add(0, SAVED, 9, R.string.menu_bookmarks)
+    if (online) menu.add(0, DOWNLOAD, 10, R.string.qiraat_download_offline)
     return true
   }
 
@@ -325,11 +380,20 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     when (item.itemId) {
       REGULAR -> regularMode()
       R.id.search -> controls.findSurah(::openPage)
+      R.id.goto_translation -> AlertDialog.Builder(this)
+        .setTitle(R.string.menu_translation)
+        .setMessage(R.string.qiraat_no_translation)
+        .setPositiveButton(android.R.string.ok, null).show()
+      NIGHT -> {
+        val dark = !settings.isNightMode
+        settings.setPageAppearance(if (dark) PageThemeConstants.PAGE_APPEARANCE_DARK
+          else PageThemeConstants.PAGE_APPEARANCE_LIGHT)
+        item.isChecked = dark
+      }
       R.id.page_theme -> controls.theme()
       R.id.settings -> controls.settings()
       R.id.help -> startActivity(Intent(this, HelpActivity::class.java))
       android.R.id.home -> if (document != null && reading) showIndex() else regularMode()
-      INDEX -> showIndex()
       RESUME -> openPage(page)
       JUMP -> jump()
       DOWNLOAD -> download(replace = false)
@@ -387,7 +451,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
       return mode == PICKER || mode == QalunEdition.KEY
     }
 
-    const val INDEX = 6
+    const val NIGHT = 6
     const val RESUME = 7
     const val JUMP = 1
     const val MARK = 2

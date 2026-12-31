@@ -2,6 +2,13 @@ package com.quran.mobile.feature.audiobar
 
 import android.content.Context
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,15 +33,13 @@ import com.quran.labs.androidquran.common.ui.core.QuranTheme
 
 /**
  * Idle reader bar with no connection to the regular audio presenter or its reciter.
- * The reader supplies the edition label and handles system insets.
+ * Keep the original card shape and navigation bar padding.
  */
 class QiraatAudioBar(
   context: Context,
   private val edition: String,
   private val unavailable: String,
-  private val settingsLabel: String,
-  private val showReciters: () -> Unit,
-  private val showSettings: () -> Unit
+  private val showReciters: () -> Unit
 ) : AbstractComposeView(context) {
   @Composable
   override fun Content() {
@@ -46,7 +51,12 @@ class QiraatAudioBar(
       Card(shape = top, modifier = Modifier.fillMaxWidth()) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 16.dp)
+          modifier = Modifier.fillMaxWidth()
+            .padding(
+              WindowInsets.navigationBars.add(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Horizontal.plus(WindowInsetsSides.Bottom)).asPaddingValues()
+            )
+            .padding(top = 8.dp).padding(horizontal = 16.dp)
             .heightIn(min = dimensionResource(R.dimen.audiobar_height))
         ) {
           IconButton(enabled = false, onClick = {}) {
@@ -57,9 +67,6 @@ class QiraatAudioBar(
             Text(edition, color = color)
             Spacer(modifier = Modifier.weight(1f))
             Icon(QuranIcons.ExpandMore, contentDescription = null, tint = color)
-          }
-          IconButton(onClick = showSettings) {
-            Icon(QuranIcons.Settings, contentDescription = settingsLabel)
           }
         }
       }
