@@ -1,0 +1,62 @@
+name: Publish verified Qalun reading files
+on:
+  push:
+    branches: [data/prepare-qalun-v1]
+    paths: ['.github/workflows/edition.yml', 'tools/qalun/**']
+
+concurrency: publish-qalun-v1
+permissions:
+  contents: read
+
+jobs:
+  edition:
+    if: github.repository == 'noctisdominion/quran_android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/qalun
+      - name: Recover the public edition from the staged Git objects and verify it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          while read -r oid; do
+            [[ "$oid" =~ ^[0-9a-f]{40}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$oid" --jq .content | base64 --decode > piece
+            test "$(git hash-object piece)" = "$oid"
+            cat piece >> qalun.pdf
+          done < tools/qalun/objects.txt
+          echo '8515ca0a612e3837170d8e5825abd2887fddd0021ad7ab5a93948f37d289567f  qalun.pdf' | sha256sum -c -
+      - name: Prepare separate PDF pages and verify all 604 offsets
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --only-binary=:all: PyMuPDF==1.26.6
+          .venv/bin/python tools/qalun/pages.py qalun.pdf
+          sha256sum qalun.pdf qalun-pages.zip qalun_stream.txt
+      - name: Publish only the Qalun data files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create qalun-v1 qalun.pdf qalun-pages.zip qalun_stream.txt \
+            --target "$GITHUB_SHA" --prerelease --title 'Qalun • قالون عن نافع | Mushaf data v1' \
+            --notes 'مصحف قالون عن نافع من طريقي الشاطبية والطيبة، إعداد الشيخ محمد مصطفى خضر. Original edition for offline reading, 604 individual pages for online reading, and the page index with SHA-256 checksums. These files are separate from the Android app source code.'
+      - name: Check public downloads and page ranges without credentials
+        run: |
+          set -euo pipefail
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/qalun-v1"
+          curl -fsSL --retry 4 --retry-all-errors "$base/qalun.pdf" -o downloaded.pdf
+          cmp qalun.pdf downloaded.pdf
+          curl -fsSL --retry 4 --retry-all-errors "$base/qalun_stream.txt" -o index.txt
+          cmp index.txt qalun_stream.txt
+          for n in 1 2 3 48 604; do
+            read -r page start length digest < <(sed -n "${n}p" index.txt)
+            code=$(curl -fsSL --retry 4 --retry-all-errors -H 'Accept-Encoding: identity' --range "$start-$((start+length-1))" -w '%{http_code}' "$base/qalun-pages.zip" -o page.pdf)
+            echo "Page $page HTTP $code"
+            test "$code" = 206
+            echo "$digest  page.pdf" | sha256sum -c -
+          done
