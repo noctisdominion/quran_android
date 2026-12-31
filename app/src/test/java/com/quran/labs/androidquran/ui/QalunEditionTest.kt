@@ -50,4 +50,30 @@ class QalunEditionTest {
       if (i > 0) assertTrue(pages[i - 1].end < page.start)
     }
   }
+
+  @Test fun surahJumpsFollowTheOpeningTextIncludingSharedPages() {
+    val starts = QalunIndex.surahs
+    assertEquals(114, starts.size)
+    assertEquals(starts.sorted(), starts)
+    assertEquals(listOf(1, 2, 50, 77), starts.take(4))
+    assertEquals(591, starts[86])
+    assertEquals(listOf(604, 604, 604), starts.takeLast(3))
+    assertTrue(starts.all { it in 1..QalunEdition.COUNT })
+  }
+
+  @Test fun juzAndQuarterJumpsUseQalunMargins() {
+    val starts = QalunIndex.quarters
+    assertEquals(240, starts.size)
+    assertTrue(starts.zipWithNext().all { (a, b) -> a < b })
+    assertEquals(listOf(582, 585, 587, 589, 591, 594, 596, 600), starts.takeLast(8))
+    assertEquals(listOf(
+      1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282,
+      302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+    ), QalunIndex.ajza)
+    QalunIndex.ajza.forEachIndexed { index, start ->
+      assertEquals(index + 1, QalunIndex.juzForPage(start))
+      if (start > 1) assertEquals(index, QalunIndex.juzForPage(start - 1))
+    }
+    assertEquals(30, QalunIndex.juzForPage(QalunEdition.COUNT))
+  }
 }

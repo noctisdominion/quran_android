@@ -1167,11 +1167,11 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
     super.onCreateOptionsMenu(menu)
     val inflater = menuInflater
-    inflater.inflate(R.menu.quran_menu, menu)
     if (com.quran.labs.androidquran.BuildConfig.FLAVOR == "madani") {
       menu.add(Menu.NONE, R.id.qiraat_mode, 0, R.string.qiraat_mode)
-        .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
     }
+    inflater.inflate(R.menu.quran_menu, menu)
     val item = menu.findItem(R.id.search)
     val searchView = item.actionView as SearchView
     val searchManager = getSystemService(SEARCH_SERVICE) as SearchManager

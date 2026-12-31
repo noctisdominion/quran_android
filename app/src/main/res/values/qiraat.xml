@@ -21,4 +21,9 @@
   <string name="qiraat_online">Read online</string>
   <string name="qiraat_ready">Your Mushaf is ready offline.</string>
   <string name="qiraat_download_offline">Download for offline reading (196 MB)</string>
+  <string name="qiraat_index">Index</string>
+  <string name="qiraat_hizb">Hizb %1$s</string>
+  <string name="qiraat_quarter">First quarter of Hizb %1$s</string>
+  <string name="qiraat_half">Half of Hizb %1$s</string>
+  <string name="qiraat_three_quarters">Three quarters of Hizb %1$s</string>
 </resources>

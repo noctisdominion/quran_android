@@ -352,11 +352,11 @@ class QuranActivity : AppCompatActivity(),
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
     super.onCreateOptionsMenu(menu)
     val inflater = menuInflater
-    inflater.inflate(R.menu.home_menu, menu)
     if (com.quran.labs.androidquran.BuildConfig.FLAVOR == "madani") {
       menu.add(Menu.NONE, R.id.qiraat_mode, 0, R.string.qiraat_mode)
-        .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
     }
+    inflater.inflate(R.menu.home_menu, menu)
     searchItem = menu.findItem(R.id.search)
     searchItem?.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
       override fun onMenuItemActionExpand(item: MenuItem): Boolean {

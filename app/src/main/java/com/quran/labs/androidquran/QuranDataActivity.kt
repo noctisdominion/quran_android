@@ -30,6 +30,7 @@ import com.quran.labs.androidquran.service.util.PermissionUtil
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.ProgressIntent
 import com.quran.labs.androidquran.service.util.ServiceIntentHelper
 import com.quran.labs.androidquran.ui.PagerActivity
+import com.quran.labs.androidquran.ui.QiraatActivity
 import com.quran.labs.androidquran.ui.QuranActivity
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.ui.whatsnew.AnnouncementActivity
@@ -120,6 +121,10 @@ class QuranDataActivity : AppCompatActivity(), SimpleDownloadListener, OnRequest
       AnnouncementActivity.skipForFreshInstall(quranSettings)
     }
     quranSettings.upgradePreferences(preferencesUpgrade)
+    if (isLauncherStart && BuildConfig.FLAVOR == "madani" && QiraatActivity.shouldRestore(this)) {
+      startActivity(Intent(this, QiraatActivity::class.java))
+      finish()
+    }
   }
 
   override fun onResume() {

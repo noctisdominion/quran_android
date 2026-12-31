@@ -19,6 +19,25 @@
       android:layout_width="match_parent"
       android:layout_height="0dp"
       android:layout_weight="1">
+    <LinearLayout
+        android:id="@+id/qiraat_index"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone">
+      <com.quran.labs.androidquran.view.SlidingTabLayout
+          android:id="@+id/qiraat_tabs"
+          style="@style/ToolBarArea"
+          android:background="@color/toolbar"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content" />
+      <com.quran.labs.androidquran.view.QuranViewPager
+          android:id="@+id/qiraat_lists"
+          android:layout_width="match_parent"
+          android:layout_height="0dp"
+          android:layout_weight="1"
+          android:saveEnabled="false" />
+    </LinearLayout>
     <androidx.viewpager.widget.NonRestoringViewPager
         android:id="@+id/qiraat_pages"
         android:layout_width="match_parent"

@@ -1,5 +1,7 @@
 package com.quran.labs.androidquran.ui
 
+import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.text.InputType
@@ -9,6 +11,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -19,12 +22,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.viewpager.widget.ViewPager
+import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.service.QuranDownloadService
 import com.quran.labs.androidquran.service.download.QalunFile
 import com.quran.labs.androidquran.service.util.DefaultDownloadReceiver
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.ProgressIntent
 import com.quran.labs.androidquran.service.util.ServiceIntentHelper
+import com.quran.labs.androidquran.view.SlidingTabLayout
 import kotlinx.coroutines.launch
 
 class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownloadListener {
@@ -36,6 +41,8 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   private var awaitingDownload = false
   private lateinit var pager: ViewPager
   private lateinit var toolbar: Toolbar
+  private lateinit var index: View
+  private var document: StudyDocument? = null
   private var reading = false
   private var online = false
   private var page = 1
@@ -53,6 +60,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     }
     toolbar = findViewById(R.id.toolbar)
     pager = findViewById(R.id.qiraat_pages)
+    index = findViewById(R.id.qiraat_index)
     setSupportActionBar(toolbar)
     supportActionBar?.apply {
       setDisplayHomeAsUpEnabled(true)
@@ -69,11 +77,26 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     val hint = findViewById<TextView>(R.id.qiraat_hint)
     val edition = findViewById<View>(R.id.qiraat_qalun)
     val progress = findViewById<View>(R.id.qiraat_progress)
+    val restoring = prefs.getString(MODE, null) == QalunEdition.KEY
+    page = prefs.getInt("last", 1).coerceIn(1, QalunEdition.COUNT)
+    reading = restoring && prefs.getBoolean("reading", false)
+    if (!restoring) prefs.edit().putString(MODE, PICKER).apply()
     if (book.state.value is StudyState.Choose) {
-      if (book.installed && (savedInstanceState?.getBoolean("reading") == true || awaitingDownload)) {
-        book.open()
-      } else if (!book.installed && savedInstanceState?.getBoolean("online") == true) {
-        book.open(online = true)
+      when {
+        book.installed && (restoring || awaitingDownload) -> book.open()
+        restoring && prefs.getBoolean("online", false) -> book.open(online = true)
+      }
+    }
+    pager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
+      override fun onPageSelected(position: Int) {
+        if (reading) updatePage(QalunEdition.page(position))
+      }
+    })
+    onBackPressedDispatcher.addCallback(this) {
+      when {
+        document == null -> regularMode()
+        reading -> showIndex()
+        else -> moveTaskToBack(true)
       }
     }
     lifecycleScope.launch {
@@ -89,7 +112,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
             }
           }
           StudyState.Loading -> hint.setText(R.string.qiraat_check)
-          is StudyState.Reading -> showPages(state.document)
+          is StudyState.Reading -> showEdition(state.document)
         }
       }
     }
@@ -138,7 +161,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
       R.string.download_error_network_retry -> R.string.qiraat_unavailable
       else -> errId
     }
-    if (reading) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+    if (document != null) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
     else findViewById<TextView>(R.id.qiraat_hint).setText(error)
   }
 
@@ -150,64 +173,111 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
 
   override fun onSaveInstanceState(outState: Bundle) {
     outState.putBoolean("downloading", awaitingDownload)
-    outState.putBoolean("reading", reading)
-    outState.putBoolean("online", online)
     super.onSaveInstanceState(outState)
   }
 
-  private fun showPages(document: StudyDocument) {
-    online = document is QalunStream
-    val alreadyReading = reading
-    reading = true
+  private fun regularMode() {
+    prefs.edit().remove(MODE).apply()
+    // A restored session may have no regular activity underneath it.
+    if (isTaskRoot) startActivity(Intent(this, QuranDataActivity::class.java))
+    finish()
+  }
+
+  private fun showEdition(book: StudyDocument) {
+    val switching = document != null
+    online = book is QalunStream
+    document = book
+    prefs.edit().putString(MODE, QalunEdition.KEY).putBoolean("online", online).apply()
     findViewById<View>(R.id.qiraat_picker).visibility = View.GONE
     supportActionBar?.setTitle(R.string.qiraat_edition)
-    pager.visibility = View.VISIBLE
-    pager.keepScreenOn = true
-    val resumePage = prefs.getInt("last", 1).coerceIn(1, QalunEdition.COUNT)
-    pager.adapter = QiraatPages(document, lifecycleScope, this) {
-      toolbar.visibility = if (toolbar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-    }
-    page = resumePage
-    pager.setCurrentItem(QalunEdition.position(resumePage), false)
-    if (alreadyReading) {
-      updatePage()
+    pager.adapter = null
+    if (reading) openPage(page) else showIndex()
+    if (switching) {
       val message = if (online) R.string.qiraat_failed else R.string.qiraat_ready
       Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-      return
     }
-    pager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
-      override fun onPageSelected(position: Int) {
-        page = QalunEdition.page(position)
-        prefs.edit().putInt("last", page).apply()
-        updatePage()
+  }
+
+  private fun showIndex() {
+    reading = false
+    prefs.edit().putBoolean("reading", false).apply()
+    toolbar.visibility = View.VISIBLE
+    pager.visibility = View.GONE
+    pager.keepScreenOn = false
+    supportActionBar?.apply {
+      setHomeActionContentDescription(R.string.qiraat_regular)
+      setSubtitle(R.string.qiraat_mode)
+    }
+    index.visibility = View.VISIBLE
+    val lists = findViewById<ViewPager>(R.id.qiraat_lists)
+    if (lists.adapter == null) {
+      val adapter = QalunIndexAdapter(this, page, ::openPage)
+      lists.adapter = adapter
+      val tabs = findViewById<SlidingTabLayout>(R.id.qiraat_tabs)
+      tabs.setViewPager(lists)
+      lists.setCurrentItem(adapter.mirror(prefs.getInt("tab", 0).coerceIn(0, 1)), false)
+      tabs.setOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
+        override fun onPageSelected(position: Int) {
+          prefs.edit().putInt("tab", adapter.mirror(position)).apply()
+        }
+      })
+    }
+    invalidateOptionsMenu()
+  }
+
+  private fun openPage(target: Int) {
+    val current = document ?: return
+    reading = true
+    index.visibility = View.GONE
+    pager.visibility = View.VISIBLE
+    pager.keepScreenOn = true
+    supportActionBar?.setHomeActionContentDescription(R.string.qiraat_index)
+    if (pager.adapter == null) {
+      pager.adapter = QiraatPages(current, lifecycleScope, this) {
+        toolbar.visibility = if (toolbar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
       }
-    })
-    updatePage()
+    }
+    pager.setCurrentItem(QalunEdition.position(target), false)
+    updatePage(target)
     if (!prefs.getBoolean("tip", false)) {
       Toast.makeText(this, R.string.qiraat_pilot, Toast.LENGTH_LONG).show()
       prefs.edit().putBoolean("tip", true).apply()
     }
   }
 
-  private fun updatePage() {
-    supportActionBar?.subtitle = getString(R.string.qiraat_page, page, QalunEdition.COUNT)
+  private fun updatePage(target: Int) {
+    page = target
+    prefs.edit().putBoolean("reading", true).putInt("last", page).apply()
+    val juz = getString(R.string.juz2_description,
+      com.quran.labs.androidquran.util.QuranUtils.getLocalizedNumber(QalunIndex.juzForPage(page)))
+    val number = getString(R.string.qiraat_page, page, QalunEdition.COUNT)
+    supportActionBar?.subtitle = "$juz · $number"
     invalidateOptionsMenu()
   }
 
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
-    if (reading) {
-      menu.add(0, JUMP, 0, R.string.menu_jump).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-      menu.add(0, MARK, 1, if (page.toString() in bookmarks) R.string.qiraat_remove else R.string.qiraat_save)
-      menu.add(0, SAVED, 2, R.string.menu_bookmarks)
-      if (online) menu.add(0, DOWNLOAD, 3, R.string.qiraat_download_offline)
+    menu.add(0, REGULAR, 0, R.string.qiraat_regular)
+    if (document != null) {
+      if (reading) {
+        menu.add(0, INDEX, 1, R.string.qiraat_index).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        menu.add(0, MARK, 2, if (page.toString() in bookmarks) R.string.qiraat_remove else R.string.qiraat_save)
+      } else {
+        menu.add(0, RESUME, 1, R.string.menu_jump_last_page).setIcon(R.drawable.ic_goto_quran)
+          .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+      }
+      menu.add(0, JUMP, 3, R.string.menu_jump)
+      menu.add(0, SAVED, 4, R.string.menu_bookmarks)
+      if (online) menu.add(0, DOWNLOAD, 5, R.string.qiraat_download_offline)
     }
-    menu.add(0, REGULAR, 3, R.string.qiraat_regular)
     return true
   }
 
   override fun onOptionsItemSelected(item: MenuItem): Boolean {
     when (item.itemId) {
-      REGULAR, android.R.id.home -> finish()
+      REGULAR -> regularMode()
+      android.R.id.home -> if (document != null && reading) showIndex() else regularMode()
+      INDEX -> showIndex()
+      RESUME -> openPage(page)
       JUMP -> jump()
       DOWNLOAD -> download(replace = false)
       MARK -> {
@@ -224,7 +294,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
           val labels = pages.map { getString(R.string.qiraat_page, it, QalunEdition.COUNT) }
           AlertDialog.Builder(this).setTitle(R.string.menu_bookmarks)
             .setItems(labels.toTypedArray()) { _, i ->
-              pager.setCurrentItem(QalunEdition.position(pages[i]), false)
+              openPage(pages[i])
             }.show()
         }
       }
@@ -249,13 +319,23 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
       if (target == null || target !in 1..QalunEdition.COUNT) {
         input.error = prompt
       } else {
-        pager.setCurrentItem(QalunEdition.position(target), false)
+        openPage(target)
         dialog.dismiss()
       }
     }
   }
 
-  private companion object {
+  internal companion object {
+    private const val MODE = "active_riwayah"
+    private const val PICKER = "picker"
+
+    fun shouldRestore(context: Context): Boolean {
+      val mode = context.getSharedPreferences(QalunEdition.KEY, Context.MODE_PRIVATE).getString(MODE, null)
+      return mode == PICKER || mode == QalunEdition.KEY
+    }
+
+    const val INDEX = 6
+    const val RESUME = 7
     const val JUMP = 1
     const val MARK = 2
     const val SAVED = 3

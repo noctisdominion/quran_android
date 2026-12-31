@@ -20,4 +20,9 @@
   <string name="qiraat_online">قراءة عبر الإنترنت</string>
   <string name="qiraat_ready">المصحف متاح الآن دون اتصال.</string>
   <string name="qiraat_download_offline">تحميل المصحف للقراءة دون اتصال (١٩٦ ميغابايت)</string>
+  <string name="qiraat_index">الفهرس</string>
+  <string name="qiraat_hizb">الحزب %1$s</string>
+  <string name="qiraat_quarter">ربع الحزب %1$s</string>
+  <string name="qiraat_half">نصف الحزب %1$s</string>
+  <string name="qiraat_three_quarters">ثلاثة أرباع الحزب %1$s</string>
 </resources>
