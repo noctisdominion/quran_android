@@ -76,4 +76,25 @@ class QalunEditionTest {
     }
     assertEquals(30, QalunIndex.juzForPage(QalunEdition.COUNT))
   }
+
+  @Test fun readerTitlesFollowTheQalunPageAndIncludeSharedSurahStarts() {
+    assertEquals(1..1, QalunIndex.surahsForPage(1))
+    assertEquals(2..2, QalunIndex.surahsForPage(49))
+    assertEquals(3..3, QalunIndex.surahsForPage(50))
+    assertEquals(86..87, QalunIndex.surahsForPage(591))
+    assertEquals(112..114, QalunIndex.surahsForPage(604))
+    for (page in 1..QalunEdition.COUNT) {
+      val range = QalunIndex.surahsForPage(page)
+      assertTrue(!range.isEmpty() && range.first >= 1 && range.last <= 114)
+      assertTrue(range.all { QalunIndex.surahs[it - 1] <= page })
+    }
+  }
+
+  @Test fun surahQueriesAllowArabicMarksAndTransliteration() {
+    assertEquals(QalunIndex.searchKey("الفاتحة"), QalunIndex.searchKey("الفَاتِحَةِ"))
+    assertEquals(QalunIndex.searchKey("الاعلى"), QalunIndex.searchKey("الأَعۡلَىٰ"))
+    assertEquals("alfatihah", QalunIndex.searchKey("Al-Fātihah"))
+    assertEquals("alala", QalunIndex.searchKey("Al-Aʿlā"))
+    assertEquals(114, QalunIndex.searchKey(" ١١٤ ").toInt())
+  }
 }

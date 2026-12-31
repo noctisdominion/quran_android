@@ -26,4 +26,12 @@
   <string name="qiraat_quarter">First quarter of Hizb %1$s</string>
   <string name="qiraat_half">Half of Hizb %1$s</string>
   <string name="qiraat_three_quarters">Three quarters of Hizb %1$s</string>
+  <string name="qiraat_qalun_short">Qalun</string>
+  <string name="qiraat_recitation">Qalun recitation</string>
+  <string name="qiraat_no_audio">No Qalun recordings are available for this edition yet.</string>
+  <string name="qiraat_search">Find a surah</string>
+  <string name="qiraat_query">Surah name or number</string>
+  <string name="qiraat_no_surah">No matching surah</string>
+  <string name="qiraat_page_short">Page %1$s</string>
+  <string name="qiraat_pair">%1$s · %2$s</string>
 </resources>

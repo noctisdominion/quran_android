@@ -1,24 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-  <androidx.appcompat.widget.Toolbar
-      android:id="@+id/toolbar"
-      android:background="@color/toolbar"
+
+  <androidx.viewpager.widget.NonRestoringViewPager
+      android:id="@+id/qiraat_pages"
       android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:minHeight="?attr/actionBarSize"
-      android:theme="@style/ToolbarStyle"
-      app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight"
-      app:titleTextAppearance="@style/ToolbarTitleText"
-      app:subtitleTextAppearance="@style/ToolbarSubtitleText"
-      android:elevation="4dp" />
+      android:layout_height="match_parent"
+      android:saveEnabled="false"
+      android:visibility="gone" />
+
   <FrameLayout
+      android:id="@+id/qiraat_home"
       android:layout_width="match_parent"
-      android:layout_height="0dp"
-      android:layout_weight="1">
+      android:layout_height="match_parent"
+      android:layout_marginTop="?attr/actionBarSize">
     <LinearLayout
         android:id="@+id/qiraat_index"
         android:layout_width="match_parent"
@@ -38,12 +35,6 @@
           android:layout_weight="1"
           android:saveEnabled="false" />
     </LinearLayout>
-    <androidx.viewpager.widget.NonRestoringViewPager
-        android:id="@+id/qiraat_pages"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:saveEnabled="false"
-        android:visibility="gone" />
     <LinearLayout
         android:id="@+id/qiraat_picker"
         android:layout_width="match_parent"
@@ -76,4 +67,37 @@
           android:layout_height="wrap_content" />
     </LinearLayout>
   </FrameLayout>
-</LinearLayout>
+
+  <FrameLayout
+      android:id="@+id/toolbar_area"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/toolbar"
+      android:elevation="4dp">
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:background="@color/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="?attr/actionBarSize"
+        android:theme="@style/ToolbarStyle"
+        app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight"
+        app:titleTextAppearance="@style/ToolbarTitleText"
+        app:subtitleTextAppearance="@style/ToolbarSubtitleText"
+        android:elevation="4dp" />
+  </FrameLayout>
+
+  <FrameLayout
+      android:id="@+id/audio_area"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_gravity="bottom"
+      android:visibility="gone" />
+
+  <FrameLayout
+      android:id="@+id/overlay"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:elevation="6dp"
+      android:visibility="gone" />
+</FrameLayout>

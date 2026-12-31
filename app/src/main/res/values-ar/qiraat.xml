@@ -25,4 +25,12 @@
   <string name="qiraat_quarter">ربع الحزب %1$s</string>
   <string name="qiraat_half">نصف الحزب %1$s</string>
   <string name="qiraat_three_quarters">ثلاثة أرباع الحزب %1$s</string>
+  <string name="qiraat_qalun_short">قالون</string>
+  <string name="qiraat_recitation">التلاوة برواية قالون</string>
+  <string name="qiraat_no_audio">لا تتوفر تلاوات برواية قالون لهذه النسخة بعد.</string>
+  <string name="qiraat_search">البحث عن سورة</string>
+  <string name="qiraat_query">اسم السورة أو رقمها</string>
+  <string name="qiraat_no_surah">لا توجد سورة مطابقة</string>
+  <string name="qiraat_page_short">صفحة %1$s</string>
+  <string name="qiraat_pair">%1$s · %2$s</string>
 </resources>

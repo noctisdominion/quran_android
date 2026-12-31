@@ -56,4 +56,17 @@ internal object QalunIndex {
   val ajza = quarters.filterIndexed { i, _ -> i % 8 == 0 }
 
   fun juzForPage(page: Int): Int = ajza.count { it <= page }
+
+  // Several short surahs share a sheet. Keep all their names in reading order.
+  fun surahsForPage(page: Int): IntRange {
+    require(page in 1..QalunEdition.COUNT)
+    val last = surahs.indexOfLast { it <= page } + 1
+    val first = surahs.indexOf(page) + 1
+    return (if (first == 0) last else first)..last
+  }
+
+  fun searchKey(text: String): String =
+    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+      .lowercase().filter { it.isLetterOrDigit() && it != 'ـ' && it != 'ʿ' && it != 'ʾ' }
+      .replace('ى', 'ي').replace('ٱ', 'ا')
 }
