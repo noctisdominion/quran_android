@@ -310,7 +310,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
         menu.action(RESUME, 1, R.string.menu_jump_last_page, R.drawable.ic_goto_quran)
       }
       menu.action(R.id.search, 2, R.string.qiraat_search, R.drawable.ic_ab_search)
-      if (reading) menu.action(R.id.page_theme, 3, R.string.prefs_page_theme_title, R.drawable.ic_page_theme)
+      if (reading) menu.action(R.id.page_theme, 3, com.quran.mobile.feature.pagetheme.R.string.prefs_page_theme_title, R.drawable.ic_page_theme)
       menu.add(0, JUMP, 4, R.string.menu_jump)
       if (reading) menu.add(0, INDEX, 5, R.string.qiraat_index)
       menu.add(0, SAVED, 6, R.string.menu_bookmarks)
