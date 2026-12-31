@@ -386,8 +386,8 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
         .setPositiveButton(android.R.string.ok, null).show()
       NIGHT -> {
         val dark = !settings.isNightMode
-        settings.setPageAppearance(if (dark) PageThemeConstants.PAGE_APPEARANCE_DARK
-          else PageThemeConstants.PAGE_APPEARANCE_LIGHT)
+        settings.pageAppearance = if (dark) PageThemeConstants.PAGE_APPEARANCE_DARK
+          else PageThemeConstants.PAGE_APPEARANCE_LIGHT
         item.isChecked = dark
       }
       R.id.page_theme -> controls.theme()

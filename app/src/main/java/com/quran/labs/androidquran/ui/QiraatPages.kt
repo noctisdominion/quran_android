@@ -121,6 +121,7 @@ internal class QiraatPages(
     val trim = if (layout.dual) QalunMargins.FULL else margins[number - 1]
     val image = StudyImage(container.context, regions[number].orEmpty(), trim)
     val leaf = Leaf(frame, image)
+    val progress = ProgressBar(container.context)
     image.contentDescription = container.context.getString(R.string.qiraat_page, number, QalunEdition.COUNT)
     image.setOnClickListener {
       onFocusPage(number)
