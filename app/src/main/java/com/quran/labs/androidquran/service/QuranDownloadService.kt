@@ -22,6 +22,7 @@ import com.quran.labs.androidquran.extension.closeQuietly
 import com.quran.labs.androidquran.service.download.DownloadStrategy
 import com.quran.labs.androidquran.service.download.GaplessDownloadStrategy
 import com.quran.labs.androidquran.service.download.GappedDownloadStrategy
+import com.quran.labs.androidquran.service.download.QalunFile
 import com.quran.labs.androidquran.service.download.SingleFileDownloadStrategy
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.NotificationDetails
@@ -405,7 +406,7 @@ class QuranDownloadService : Service(), ZipListener<NotificationDetails> {
 
       var url = urlString
       // if we retry and it's not the first time, try the fallback url
-      if (fallbackByDefault || i > 0) {
+      if (details.type != DOWNLOAD_TYPE_QALUN && (fallbackByDefault || i > 0)) {
         url = urlUtil.fallbackUrl(url)
       }
 
@@ -441,6 +442,11 @@ class QuranDownloadService : Service(), ZipListener<NotificationDetails> {
         notifier.notifyError(res, true, outputFile, details)
         return false
       } else if (res == QuranDownloadNotifier.ERROR_INVALID_DOWNLOAD) {
+        // A different edition must never be opened with the pilot tap map.
+        if (details.type == DOWNLOAD_TYPE_QALUN) {
+          notifyError(res, true, outputFile, details)
+          return false
+        }
         // corrupted download
         if (!previouslyCorrupted) {
           // give one more chance if this is the first time
@@ -471,6 +477,9 @@ class QuranDownloadService : Service(), ZipListener<NotificationDetails> {
       notifyError(QuranDownloadNotifier.ERROR_NETWORK, false, filename, notificationInfo)
       return QuranDownloadNotifier.ERROR_NETWORK
     }
+    if (notificationInfo.type == DOWNLOAD_TYPE_QALUN) {
+      return downloadQalun(File(path, filename), notificationInfo)
+    }
     val result = downloadUrl(url, path, filename, notificationInfo)
     if (result == DOWNLOAD_SUCCESS) {
       if (filename.endsWith("zip")) {
@@ -488,6 +497,70 @@ class QuranDownloadService : Service(), ZipListener<NotificationDetails> {
       }
     }
     return result
+  }
+
+  private fun downloadQalun(target: File, details: NotificationDetails): Int {
+    val part = File(target.path + PARTIAL_EXT)
+    val invalid = QuranDownloadNotifier.ERROR_INVALID_DOWNLOAD
+    val network = QuranDownloadNotifier.ERROR_NETWORK
+    try {
+      if (part.length() > QalunFile.BYTES && !part.delete()) {
+        return QuranDownloadNotifier.ERROR_PERMISSIONS
+      }
+      val offset = part.length()
+      if (offset < QalunFile.BYTES) {
+        val request = Request.Builder().url(QalunFile.URL)
+          .header("Accept-Encoding", "identity")
+        if (offset > 0) request.header("Range", "bytes=$offset-")
+        okHttpClient.newCall(request.build()).execute().use { response ->
+          if (response.code == 416 && offset > 0) {
+            part.delete()
+            return network
+          }
+          if (!response.isSuccessful) return network
+          if (!response.request.url.isHttps) return invalid
+          val body = response.body
+          var written = QalunFile.writeOffset(
+            response.code, offset, body.contentLength(), response.header("Content-Range")
+          ) ?: return invalid
+          if (noBackupFilesDir.usableSpace < QalunFile.BYTES - offset) {
+            return QuranDownloadNotifier.ERROR_DISK_SPACE
+          }
+          val buffer = ByteArray(65536)
+          var lastPercent = -1L
+          java.io.FileOutputStream(part, written > 0).use { output ->
+            val input = body.byteStream()
+            while (!isDownloadCanceled) {
+              val n = input.read(buffer)
+              if (n < 0) break
+              if (written + n > QalunFile.BYTES) {
+                part.delete()
+                return invalid
+              }
+              output.write(buffer, 0, n)
+              written += n
+              val percent = written * 100 / QalunFile.BYTES
+              if (percent != lastPercent) {
+                lastSentIntent = notifier.notifyProgress(details, written, QalunFile.BYTES)
+                lastPercent = percent
+              }
+            }
+          }
+          if (isDownloadCanceled) return QuranDownloadNotifier.ERROR_CANCELLED
+          if (written != QalunFile.BYTES) return network
+        }
+      }
+      if (!QalunFile.matches(part)) {
+        part.delete()
+        return invalid
+      }
+      if (isDownloadCanceled) return QuranDownloadNotifier.ERROR_CANCELLED
+      return if (part.renameTo(target)) DOWNLOAD_SUCCESS else QuranDownloadNotifier.ERROR_PERMISSIONS
+    } catch (_: IOException) {
+      return network
+    } catch (_: SecurityException) {
+      return QuranDownloadNotifier.ERROR_PERMISSIONS
+    }
   }
 
   private fun downloadUrl(
@@ -656,6 +729,7 @@ class QuranDownloadService : Service(), ZipListener<NotificationDetails> {
     const val DOWNLOAD_TYPE_AUDIO: Int = 2
     const val DOWNLOAD_TYPE_TRANSLATION: Int = 3
     const val DOWNLOAD_TYPE_ARABIC_SEARCH_DB: Int = 4
+    const val DOWNLOAD_TYPE_QALUN: Int = 5
 
     // continuation of handler message types
     const val NO_OP: Int = 9

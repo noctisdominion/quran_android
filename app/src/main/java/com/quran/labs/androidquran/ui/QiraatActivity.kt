@@ -1,5 +1,6 @@
 package com.quran.labs.androidquran.ui
 
+import android.content.IntentFilter
 import android.os.Bundle
 import android.text.InputType
 import android.view.Menu
@@ -17,16 +18,26 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.viewpager.widget.ViewPager
 import com.quran.labs.androidquran.R
+import com.quran.labs.androidquran.service.QuranDownloadService
+import com.quran.labs.androidquran.service.download.QalunFile
+import com.quran.labs.androidquran.service.util.DefaultDownloadReceiver
+import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.ProgressIntent
+import com.quran.labs.androidquran.service.util.ServiceIntentHelper
 import kotlinx.coroutines.launch
 
-class QiraatActivity : AppCompatActivity() {
+class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownloadListener {
   private val prefs by lazy { getSharedPreferences(QalunEdition.KEY, MODE_PRIVATE) }
   private val book by lazy { ViewModelProvider(this)[QiraatBook::class.java] }
   private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) book.open(uri)
   }
+  private val receiver by lazy {
+    DefaultDownloadReceiver(this, QuranDownloadService.DOWNLOAD_TYPE_QALUN)
+  }
+  private var awaitingDownload = false
   private lateinit var pager: ViewPager
   private lateinit var toolbar: Toolbar
   private var reading = false
@@ -53,10 +64,15 @@ class QiraatActivity : AppCompatActivity() {
       setSubtitle(R.string.qiraat_choose)
     }
 
+    awaitingDownload = savedInstanceState?.getBoolean("downloading") == true
+    receiver.setCanCancelDownload(true)
+    receiver.setListener(this)
+    LocalBroadcastManager.getInstance(this)
+      .registerReceiver(receiver, IntentFilter(ProgressIntent.INTENT_NAME))
     val hint = findViewById<TextView>(R.id.qiraat_hint)
     val edition = findViewById<View>(R.id.qiraat_qalun)
     val progress = findViewById<View>(R.id.qiraat_progress)
-    if (savedInstanceState?.getBoolean("reading") == true && book.installed &&
+    if ((savedInstanceState?.getBoolean("reading") == true || awaitingDownload) && book.installed &&
       book.state.value is StudyState.Choose) book.open()
     lifecycleScope.launch {
       book.state.collect { state ->
@@ -64,10 +80,10 @@ class QiraatActivity : AppCompatActivity() {
         progress.visibility = if (state is StudyState.Loading) View.VISIBLE else View.GONE
         when (state) {
           is StudyState.Choose -> {
-            hint.setText(state.error ?: if (book.installed) R.string.qiraat_pilot else R.string.qiraat_import)
+            hint.setText(state.error ?: if (book.installed) R.string.qiraat_pilot else R.string.qiraat_download_hint)
             edition.setOnClickListener {
               if (book.installed && state.error == null) book.open()
-              else pick.launch(arrayOf("application/pdf"))
+              else promptForDownload(replace = state.error != null)
             }
           }
           StudyState.Loading -> hint.setText(R.string.qiraat_check)
@@ -77,7 +93,61 @@ class QiraatActivity : AppCompatActivity() {
     }
   }
 
+  private fun promptForDownload(replace: Boolean) {
+    AlertDialog.Builder(this)
+      .setTitle(R.string.downloadPrompt_title)
+      .setMessage(R.string.qiraat_download_prompt)
+      .setPositiveButton(R.string.downloadPrompt_ok) { _, _ ->
+        val directory = noBackupFilesDir
+        if (replace || !book.installed) {
+          val target = java.io.File(directory, QalunFile.NAME)
+          if (target.exists() && !target.delete()) {
+            handleDownloadFailure(R.string.download_error_disk)
+            return@setPositiveButton
+          }
+          val request = ServiceIntentHelper.getDownloadIntent(
+            this, QalunFile.URL, directory.absolutePath, getString(R.string.qiraat_edition),
+            QalunFile.KEY, QuranDownloadService.DOWNLOAD_TYPE_QALUN
+          ).putExtra(QuranDownloadService.EXTRA_OUTPUT_FILE_NAME, QalunFile.NAME)
+          awaitingDownload = true
+          try {
+            startService(request)
+          } catch (_: IllegalStateException) {
+            handleDownloadFailure(R.string.download_error_general)
+          }
+        } else book.open()
+      }
+      .setNeutralButton(R.string.qiraat_existing_pdf) { _, _ ->
+        pick.launch(arrayOf("application/pdf"))
+      }
+      .setNegativeButton(R.string.downloadPrompt_no, null)
+      .show()
+  }
+
+  override fun handleDownloadSuccess() {
+    awaitingDownload = false
+    if (!isFinishing && !reading && book.installed) book.open()
+  }
+
+  override fun handleDownloadFailure(errId: Int) {
+    awaitingDownload = false
+    if (isFinishing || reading) return
+    val error = when (errId) {
+      R.string.download_error_invalid_download_retry -> R.string.qiraat_wrong
+      R.string.download_error_network_retry -> R.string.qiraat_unavailable
+      else -> errId
+    }
+    findViewById<TextView>(R.id.qiraat_hint).setText(error)
+  }
+
+  override fun onDestroy() {
+    LocalBroadcastManager.getInstance(this).unregisterReceiver(receiver)
+    receiver.setListener(null)
+    super.onDestroy()
+  }
+
   override fun onSaveInstanceState(outState: Bundle) {
+    outState.putBoolean("downloading", awaitingDownload)
     outState.putBoolean("reading", reading)
     super.onSaveInstanceState(outState)
   }

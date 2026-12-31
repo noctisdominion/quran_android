@@ -37,6 +37,10 @@ jobs:
           name: latest-apk
           path: "app/build/outputs/apk/madani/debug/app-madani-debug.apk"
 
+      - name: Check Qalun page mapping and download handling
+        if: github.ref == 'refs/heads/feature/qiraat-mode'
+        run: ./gradlew :app:testMadaniDebugUnitTest --tests '*QalunEditionTest' --tests '*QalunFileTest'
+
       - name: Get dependencies list
         run: ./gradlew :app:dependencies --configuration madaniReleaseRuntimeClasspath > dependencies.txt
 

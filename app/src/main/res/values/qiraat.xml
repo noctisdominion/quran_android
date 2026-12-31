@@ -3,10 +3,13 @@
   <string name="qiraat_mode">Qira’at</string>
   <string name="qiraat_choose">Choose a Riwayah</string>
   <string name="qiraat_edition">Qalun  ·  قالون عن نافع</string>
-  <string name="qiraat_import">Select the original Qalun PDF from your device. A private offline copy needs 196 MB.</string>
+  <string name="qiraat_download_prompt">Download the Qalun Mushaf (196 MB) for offline reading? Wi-Fi is recommended.</string>
+  <string name="qiraat_existing_pdf">Use saved PDF</string>
+  <string name="qiraat_unavailable">Download unavailable. Tap Qalun to retry or use a saved copy.</string>
+  <string name="qiraat_download_hint">Tap Qalun to download the Mushaf once for offline reading.</string>
   <string name="qiraat_check">Checking the Qalun edition…</string>
-  <string name="qiraat_wrong">This file does not match the pilot edition. Choose the original, unmodified PDF.</string>
-  <string name="qiraat_failed">Could not open this file. Check available storage and select the PDF again.</string>
+  <string name="qiraat_wrong">This download does not match the Qalun edition. Tap Qalun to try again.</string>
+  <string name="qiraat_failed">Could not open the Mushaf. Tap Qalun to download it again.</string>
   <string name="qiraat_regular">Regular mode</string>
   <string name="qiraat_page">Page %1$d of %2$d</string>
   <string name="qiraat_range">Enter a page from 1 to %1$d</string>

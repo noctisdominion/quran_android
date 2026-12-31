@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.quran.labs.androidquran.R
+import com.quran.labs.androidquran.service.download.QalunFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,11 +25,9 @@ import kotlin.math.roundToInt
 
 /** One specific study edition. Pages and highlights are independent of the active Madani data. */
 internal object QalunEdition {
-  const val KEY = "qalun_tayyiba_v1"
+  const val KEY = QalunFile.KEY
   const val COUNT = 604
   const val PDF_COUNT = 623
-  const val BYTES = 204832864L
-  const val SHA256 = "8515ca0a612e3837170d8e5825abd2887fddd0021ad7ab5a93948f37d289567f"
 
   fun position(page: Int): Int {
     require(page in 1..COUNT)
@@ -101,11 +100,11 @@ internal sealed interface StudyState {
 }
 
 class QiraatBook(application: Application) : AndroidViewModel(application) {
-  private val file = File(application.noBackupFilesDir, QalunEdition.KEY + ".pdf")
+  private val file = File(application.noBackupFilesDir, QalunFile.NAME)
   private val current = MutableStateFlow<StudyState>(StudyState.Choose())
   internal val state = current.asStateFlow()
   private var active: StudyDocument? = null
-  internal val installed: Boolean get() = file.length() == QalunEdition.BYTES
+  internal val installed: Boolean get() = file.length() == QalunFile.BYTES
 
   internal fun open(source: Uri? = null) {
     if (current.value !is StudyState.Choose) return
@@ -151,14 +150,14 @@ class QiraatBook(application: Application) : AndroidViewModel(application) {
             val n = input.read(bytes)
             if (n < 0) break
             size += n
-            if (size > QalunEdition.BYTES) throw WrongEdition()
+            if (size > QalunFile.BYTES) throw WrongEdition()
             digest.update(bytes, 0, n)
             output.write(bytes, 0, n)
           }
         }
       }
       val hash = digest.digest().joinToString("") { "%02x".format(it) }
-      if (size != QalunEdition.BYTES || hash != QalunEdition.SHA256) throw WrongEdition()
+      if (size != QalunFile.BYTES || hash != QalunFile.SHA256) throw WrongEdition()
       if (!temp.renameTo(file)) throw IOException("Cannot save edition")
     } finally {
       temp.delete()
