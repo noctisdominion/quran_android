@@ -353,6 +353,10 @@ class QuranActivity : AppCompatActivity(),
     super.onCreateOptionsMenu(menu)
     val inflater = menuInflater
     inflater.inflate(R.menu.home_menu, menu)
+    if (com.quran.labs.androidquran.BuildConfig.FLAVOR == "madani") {
+      menu.add(Menu.NONE, R.id.qiraat_mode, 0, R.string.qiraat_mode)
+        .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+    }
     searchItem = menu.findItem(R.id.search)
     searchItem?.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
       override fun onMenuItemActionExpand(item: MenuItem): Boolean {
@@ -383,6 +387,11 @@ class QuranActivity : AppCompatActivity(),
   }
 
   override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    if (item.itemId == R.id.qiraat_mode) {
+      startService(audioUtils.getAudioIntent(this, AudioService.ACTION_STOP))
+      startActivity(Intent(this, QiraatActivity::class.java))
+      return true
+    }
     when (val itemId = item.itemId) {
       R.id.settings -> {
         startActivity(Intent(this, QuranPreferenceActivity::class.java))

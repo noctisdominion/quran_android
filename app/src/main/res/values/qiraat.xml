@@ -1,0 +1,18 @@
+<resources>
+  <item name="qiraat_mode" type="id" />
+  <string name="qiraat_mode">Qira’at</string>
+  <string name="qiraat_choose">Choose a Riwayah</string>
+  <string name="qiraat_edition">Qalun  ·  قالون عن نافع</string>
+  <string name="qiraat_import">Select the original Qalun PDF from your device. A private offline copy needs 196 MB.</string>
+  <string name="qiraat_check">Checking the Qalun edition…</string>
+  <string name="qiraat_wrong">This file does not match the pilot edition. Choose the original, unmodified PDF.</string>
+  <string name="qiraat_failed">Could not open this file. Check available storage and select the PDF again.</string>
+  <string name="qiraat_regular">Regular mode</string>
+  <string name="qiraat_page">Page %1$d of %2$d</string>
+  <string name="qiraat_range">Enter a page from 1 to %1$d</string>
+  <string name="qiraat_save">Bookmark page</string>
+  <string name="qiraat_remove">Remove bookmark</string>
+  <string name="qiraat_none">No bookmarked pages yet</string>
+  <string name="qiraat_retry">Page unavailable. Tap to retry.</string>
+  <string name="qiraat_pilot">Long-press an ayah to highlight it on pages 1, 2, 3, 48 and 604.</string>
+</resources>

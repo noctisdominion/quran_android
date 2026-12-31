@@ -99,7 +99,7 @@ android {
     }
 
     getByName("debug") {
-      applicationIdSuffix = ".debug"
+      applicationIdSuffix = ".qiraat.debug"
       versionNameSuffix = "-debug"
       matchingFallbacks += "release"
     }
@@ -176,10 +176,10 @@ androidComponents {
     if (applicationId.endsWith("debug")) {
       val name = variant.flavorName ?: variant.name
       variant.manifestPlaceholders.put("app_debug_label",
-        "Quran ${name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}")
+        if (name == "madani") "Quran Qiraat" else "Quran ${name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}")
       unitTestManifestPlaceholders?.put(
         "app_debug_label",
-        "Quran ${name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}"
+        if (name == "madani") "Quran Qiraat" else "Quran ${name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}"
       )
     }
   }

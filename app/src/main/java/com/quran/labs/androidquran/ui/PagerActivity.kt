@@ -1168,6 +1168,10 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     super.onCreateOptionsMenu(menu)
     val inflater = menuInflater
     inflater.inflate(R.menu.quran_menu, menu)
+    if (com.quran.labs.androidquran.BuildConfig.FLAVOR == "madani") {
+      menu.add(Menu.NONE, R.id.qiraat_mode, 0, R.string.qiraat_mode)
+        .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+    }
     val item = menu.findItem(R.id.search)
     val searchView = item.actionView as SearchView
     val searchManager = getSystemService(SEARCH_SERVICE) as SearchManager
@@ -1205,6 +1209,11 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
   }
 
   override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    if (item.itemId == R.id.qiraat_mode) {
+      startService(audioUtils.getAudioIntent(this, AudioService.ACTION_STOP))
+      startActivity(Intent(this, QiraatActivity::class.java))
+      return true
+    }
     val itemId = item.itemId
     if (itemId == R.id.goto_quran) {
       switchToQuran()

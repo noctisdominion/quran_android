@@ -1,0 +1,17 @@
+<resources>
+  <string name="qiraat_mode">القراءات</string>
+  <string name="qiraat_choose">اختر الرواية</string>
+  <string name="qiraat_edition">قالون عن نافع</string>
+  <string name="qiraat_import">اختر ملف مصحف قالون الأصلي من جهازك. يتطلب حفظ نسخة خاصة للقراءة دون اتصال ١٩٦ ميغابايت.</string>
+  <string name="qiraat_check">جارٍ التحقق من نسخة المصحف…</string>
+  <string name="qiraat_wrong">هذه النسخة لا تطابق نسخة المصحف التجريبية. اختر الملف الأصلي دون تعديل.</string>
+  <string name="qiraat_failed">تعذر فتح الملف. تحقق من مساحة التخزين ثم اختر الملف مرة أخرى.</string>
+  <string name="qiraat_regular">الوضع العادي</string>
+  <string name="qiraat_page">صفحة %1$d من %2$d</string>
+  <string name="qiraat_range">أدخل رقم صفحة من ١ إلى %1$d</string>
+  <string name="qiraat_save">إضافة علامة للصفحة</string>
+  <string name="qiraat_remove">إزالة العلامة</string>
+  <string name="qiraat_none">لا توجد صفحات محفوظة بعد</string>
+  <string name="qiraat_retry">تعذر عرض الصفحة. اضغط للمحاولة مجدداً.</string>
+  <string name="qiraat_pilot">اضغط مطولاً على الآية لتظليلها في الصفحات ١ و٢ و٣ و٤٨ و٦٠٤.</string>
+</resources>
