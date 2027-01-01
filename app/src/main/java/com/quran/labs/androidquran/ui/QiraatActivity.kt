@@ -32,14 +32,11 @@ import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.data.Constants
 import com.quran.labs.androidquran.service.QuranDownloadService
-import com.quran.labs.androidquran.service.download.QalunFile
 import com.quran.labs.androidquran.service.util.DefaultDownloadReceiver
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.ProgressIntent
-import com.quran.labs.androidquran.service.util.ServiceIntentHelper
 import com.quran.labs.androidquran.util.OrientationLockUtils
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.labs.androidquran.view.SlidingTabLayout
-import com.quran.mobile.feature.pagetheme.PageThemeConstants
 import kotlinx.coroutines.launch
 
 class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownloadListener {
@@ -59,7 +56,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   private lateinit var index: View
   private var document: StudyDocument? = null
   private var reading = false
-  private var online = false
+  private val access by lazy { QalunAccess(this) }
   private var page = 1
   private val bookmarks by lazy { prefs.getStringSet("marks", null).orEmpty().toMutableSet() }
 
@@ -84,10 +81,6 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     }
 
     awaitingDownload = savedInstanceState?.getBoolean("downloading") == true
-    receiver.setCanCancelDownload(true)
-    receiver.setListener(this)
-    LocalBroadcastManager.getInstance(this)
-      .registerReceiver(receiver, IntentFilter(ProgressIntent.INTENT_NAME))
     val hint = findViewById<TextView>(R.id.qiraat_hint)
     val edition = findViewById<View>(R.id.qiraat_qalun)
     val progress = findViewById<View>(R.id.qiraat_progress)
@@ -95,12 +88,6 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     page = prefs.getInt("last", 1).coerceIn(1, QalunEdition.COUNT)
     reading = restoring && prefs.getBoolean("reading", false)
     if (!restoring) prefs.edit().putString(MODE, PICKER).apply()
-    if (book.state.value is StudyState.Choose) {
-      when {
-        book.installed && (restoring || awaitingDownload) -> book.open()
-        restoring && prefs.getBoolean("online", false) -> book.open(online = true)
-      }
-    }
     pager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
       override fun onPageSelected(position: Int) {
         val layout = (pager.adapter as? QiraatPages)?.layout ?: return
@@ -120,11 +107,8 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
         progress.visibility = if (state is StudyState.Loading) View.VISIBLE else View.GONE
         when (state) {
           is StudyState.Choose -> {
-            hint.setText(state.error ?: if (book.installed) R.string.qiraat_pilot else R.string.qiraat_download_hint)
-            edition.setOnClickListener {
-              if (book.installed && state.error == null) book.open()
-              else chooseReadingMode(replace = state.error != null)
-            }
+            updateHint()
+            edition.setOnClickListener { openSelection() }
           }
           StudyState.Loading -> hint.setText(R.string.qiraat_check)
           is StudyState.Reading -> showEdition(state.document)
@@ -133,39 +117,61 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     }
   }
 
-  private fun chooseReadingMode(replace: Boolean) {
-    AlertDialog.Builder(this)
-      .setTitle(R.string.qiraat_edition)
-      .setMessage(R.string.qiraat_download_prompt)
-      .setPositiveButton(R.string.qiraat_download) { _, _ -> download(replace) }
-      .setNegativeButton(R.string.qiraat_online) { _, _ -> book.open(online = true) }
-      .show()
+  private fun updateHint() {
+    val state = book.state.value as? StudyState.Choose ?: return
+    val message = when {
+      state.error != null -> R.string.qiraat_file_error
+      access.source == MushafSource.NEEDS_FILE -> R.string.qiraat_retry_file
+      access.source == MushafSource.ASK -> R.string.qiraat_download_hint
+      access.source == MushafSource.ONLINE -> R.string.qiraat_online
+      else -> R.string.qiraat_ready
+    }
+    findViewById<TextView>(R.id.qiraat_hint).setText(message)
   }
 
-  private fun download(replace: Boolean) {
-    val directory = noBackupFilesDir
-    if (replace || !book.installed) {
-      val target = java.io.File(directory, QalunFile.NAME)
-      if (target.exists() && !target.delete()) {
-        handleDownloadFailure(R.string.download_error_disk)
-        return
+  private fun openSelection() {
+    when (access.source) {
+      MushafSource.ASK -> AlertDialog.Builder(this)
+        .setTitle(R.string.qiraat_edition)
+        .setMessage(R.string.qiraat_download_prompt)
+        .setPositiveButton(R.string.qiraat_download) { _, _ ->
+          access.useOnline(false)
+          requestDownload()
+        }
+        .setNegativeButton(R.string.qiraat_online) { _, _ ->
+          access.useOnline(true)
+          book.open(online = true)
+        }
+        .show()
+      MushafSource.ONLINE -> book.open(online = true)
+      MushafSource.OFFLINE -> book.open()
+      MushafSource.NEEDS_FILE -> requestDownload()
+    }
+  }
+
+  private fun requestDownload() {
+    awaitingDownload = true
+    updateHint()
+    if (access.installed) handleDownloadSuccess()
+    else access.download()?.let { handleDownloadFailure(it) }
+  }
+
+  private fun syncSource() {
+    updateHint()
+    if (document == null && !awaitingDownload && prefs.getString(MODE, null) != QalunEdition.KEY) return
+    when (access.source) {
+      MushafSource.ONLINE -> book.open(online = true)
+      MushafSource.OFFLINE -> {
+        awaitingDownload = false
+        book.open()
       }
-      val request = ServiceIntentHelper.getDownloadIntent(
-        this, QalunFile.URL, directory.absolutePath, getString(R.string.qiraat_edition),
-        QalunFile.KEY, QuranDownloadService.DOWNLOAD_TYPE_QALUN
-      ).putExtra(QuranDownloadService.EXTRA_OUTPUT_FILE_NAME, QalunFile.NAME)
-      awaitingDownload = true
-      try {
-        startService(request)
-      } catch (_: IllegalStateException) {
-        handleDownloadFailure(R.string.download_error_general)
-      }
-    } else book.open()
+      // Never prompt or start a cellular download on resume.
+      MushafSource.NEEDS_FILE, MushafSource.ASK -> Unit
+    }
   }
 
   override fun handleDownloadSuccess() {
-    awaitingDownload = false
-    if (!isFinishing && book.installed) book.open()
+    if (!isFinishing && access.installed) syncSource()
   }
 
   override fun handleDownloadFailure(errId: Int) {
@@ -173,7 +179,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     if (isFinishing) return
     val error = when (errId) {
       R.string.download_error_invalid_download_retry -> R.string.qiraat_wrong
-      R.string.download_error_network_retry -> R.string.qiraat_unavailable
+      R.string.download_error_network_retry -> R.string.qiraat_copy_failed
       else -> errId
     }
     if (document != null) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
@@ -182,12 +188,19 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
 
   override fun onResume() {
     super.onResume()
+    receiver.setCanCancelDownload(true)
+    receiver.setListener(this)
+    LocalBroadcastManager.getInstance(this)
+      .registerReceiver(receiver, IntentFilter(ProgressIntent.INTENT_NAME))
+    syncSource()
     settings.registerPreferencesListener(themeListener)
     syncLayout()
     refreshTheme()
   }
 
   override fun onPause() {
+    LocalBroadcastManager.getInstance(this).unregisterReceiver(receiver)
+    receiver.setListener(null)
     settings.unregisterPreferencesListener(themeListener)
     super.onPause()
   }
@@ -253,12 +266,6 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
     useVolumeKey(keyCode) || super.onKeyUp(keyCode, event)
 
-  override fun onDestroy() {
-    LocalBroadcastManager.getInstance(this).unregisterReceiver(receiver)
-    receiver.setListener(null)
-    super.onDestroy()
-  }
-
   override fun onSaveInstanceState(outState: Bundle) {
     outState.putBoolean("downloading", awaitingDownload)
     super.onSaveInstanceState(outState)
@@ -272,18 +279,12 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
   }
 
   private fun showEdition(book: StudyDocument) {
-    val switching = document != null
-    online = book is QalunStream
     document = book
-    prefs.edit().putString(MODE, QalunEdition.KEY).putBoolean("online", online).apply()
+    prefs.edit().putString(MODE, QalunEdition.KEY).apply()
     findViewById<View>(R.id.qiraat_picker).visibility = View.GONE
     supportActionBar?.setTitle(R.string.qiraat_edition)
     pager.adapter = null
     if (reading) openPage(page) else showIndex()
-    if (switching) {
-      val message = if (online) R.string.qiraat_failed else R.string.qiraat_ready
-      Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
   }
 
   private fun showIndex() {
@@ -351,17 +352,18 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
 
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
     menu.add(0, REGULAR, 0, R.string.qiraat_regular)
-    if (document == null) return true
+    if (document == null) {
+      menu.add(0, R.id.settings, 1, R.string.menu_settings)
+      return true
+    }
     if (reading) {
       val marked = page.toString() in bookmarks
       menu.action(MARK, 1, if (marked) R.string.qiraat_remove else R.string.qiraat_save,
         if (marked) R.drawable.ic_bookmark_filled_24 else R.drawable.ic_bookmark_outline_24, always = true)
       menu.action(R.id.goto_translation, 2, R.string.menu_translation, R.drawable.ic_translation)
       menu.add(0, R.id.search, 3, R.string.menu_search)
-      menu.add(0, NIGHT, 4, R.string.qiraat_night).apply {
-        isCheckable = true
-        isChecked = settings.isNightMode
-      }
+      menu.action(R.id.page_theme, 4, com.quran.mobile.feature.pagetheme.R.string.prefs_page_theme_title,
+        R.drawable.ic_page_theme)
       menu.add(0, JUMP, 5, R.string.menu_jump)
     } else {
       menu.action(RESUME, 1, R.string.menu_jump_last_page, R.drawable.ic_goto_quran)
@@ -370,9 +372,7 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
     }
     menu.add(0, R.id.settings, 6, R.string.menu_settings)
     menu.add(0, R.id.help, 7, R.string.menu_help)
-    menu.add(0, R.id.page_theme, 8, com.quran.mobile.feature.pagetheme.R.string.prefs_page_theme_title)
     menu.add(0, SAVED, 9, R.string.menu_bookmarks)
-    if (online) menu.add(0, DOWNLOAD, 10, R.string.qiraat_download_offline)
     return true
   }
 
@@ -384,19 +384,12 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
         .setTitle(R.string.menu_translation)
         .setMessage(R.string.qiraat_no_translation)
         .setPositiveButton(android.R.string.ok, null).show()
-      NIGHT -> {
-        val dark = !settings.isNightMode
-        settings.pageAppearance = if (dark) PageThemeConstants.PAGE_APPEARANCE_DARK
-          else PageThemeConstants.PAGE_APPEARANCE_LIGHT
-        item.isChecked = dark
-      }
       R.id.page_theme -> controls.theme()
       R.id.settings -> controls.settings()
       R.id.help -> startActivity(Intent(this, HelpActivity::class.java))
       android.R.id.home -> if (document != null && reading) showIndex() else regularMode()
       RESUME -> openPage(page)
       JUMP -> jump()
-      DOWNLOAD -> download(replace = false)
       MARK -> {
         val key = page.toString()
         if (!bookmarks.add(key)) bookmarks.remove(key)
@@ -451,12 +444,10 @@ class QiraatActivity : AppCompatActivity(), DefaultDownloadReceiver.SimpleDownlo
       return mode == PICKER || mode == QalunEdition.KEY
     }
 
-    const val NIGHT = 6
     const val RESUME = 7
     const val JUMP = 1
     const val MARK = 2
     const val SAVED = 3
     const val REGULAR = 4
-    const val DOWNLOAD = 5
   }
 }

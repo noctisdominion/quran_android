@@ -15,6 +15,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import com.quran.data.source.PageProvider
+import com.quran.labs.androidquran.BuildConfig
 import com.quran.labs.androidquran.QuranAdvancedPreferenceActivity
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.R
@@ -97,6 +98,11 @@ class QuranSettingsFragment : PreferenceFragmentCompat() {
     if (pageTypes.size < 2 && pageChangePref != null) {
       val readingPrefs: Preference? = findPreference(Constants.PREF_READING_CATEGORY)
       (readingPrefs as PreferenceGroup).removePreference(pageChangePref)
+    }
+
+    if (BuildConfig.FLAVOR == "madani") {
+      labelReaderSettings(preferenceScreen)
+      lifecycle.addObserver(QiraatPreferences(requireContext(), preferenceScreen))
     }
 
     // add additional injected preferences (if any)

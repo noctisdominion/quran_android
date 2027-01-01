@@ -34,6 +34,24 @@
   <string name="qiraat_no_surah">No matching surah</string>
   <string name="qiraat_page_short">Page %1$s</string>
   <string name="qiraat_pair">%1$s · %2$s</string>
-  <string name="qiraat_night">Night reading</string>
   <string name="qiraat_no_translation">Translations are unavailable for this Qalun edition. Its verse boundaries need to be matched first.</string>
+  <string name="qiraat_shared">Both modes</string>
+  <string name="qiraat_regular_only">Regular only</string>
+  <string name="qiraat_qalun_only">Qalun only</string>
+  <string name="qiraat_audio_stream">Stream audio</string>
+  <string name="qiraat_settings_title">Qira’at · Qalun</string>
+  <string name="qiraat_source">Mushaf reading method</string>
+  <string name="qiraat_choose_source">Choose when you first open this Mushaf</string>
+  <string name="qiraat_offline">Read offline</string>
+  <string name="qiraat_needs_file">Offline selected · Download required</string>
+  <string name="qiraat_file">Offline Mushaf</string>
+  <string name="qiraat_copy_ready">Downloaded (196 MB) · Tap to remove</string>
+  <string name="qiraat_resume_copy">%1$d%% downloaded · Tap to resume</string>
+  <string name="qiraat_delete">Remove offline copy</string>
+  <string name="qiraat_delete_message">Remove the Qalun PDF and switch to online reading? Your bookmarks and last page will be kept.</string>
+  <string name="qiraat_copy_prompt">Download the Qalun Mushaf (196 MB) and use it for offline reading?</string>
+  <string name="qiraat_retry_file">Tap Qalun to retry the download, or change the reading method in Settings.</string>
+  <string name="qiraat_file_error">Unable to open this copy. You can switch to online reading or manage the file in Settings.</string>
+  <string name="qiraat_source_note">The reading method, last page and bookmarks are saved separately for each riwayah.</string>
+  <string name="qiraat_copy_failed">Download interrupted. Tap Offline Mushaf in Settings to retry.</string>
 </resources>

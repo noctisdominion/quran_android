@@ -139,4 +139,28 @@ class QalunEditionTest {
       assertEquals(1080f, 2 * fit.y + 2189 * fit.scale, 0.01f)
     }
   }
+
+  @Test fun facingPagesAndOutsideEdgesAreIndependentOfOrientation() {
+    val single = QalunLayout(false)
+    val dual = QalunLayout(true)
+    for (right in 1..603 step 2) {
+      val odd = single.edges(single.position(right))
+      val even = single.edges(single.position(right + 1))
+      assertEquals(QalunEdges(false, true, 0), odd)
+      assertEquals(QalunEdges(true, false, -1), even)
+      assertEquals(QalunEdges(true, true, 1), dual.edges(dual.position(right)))
+      // Two outside edges meet between spreads. Facing pages share one thin line.
+      if (right > 1) assertTrue(odd.rightCover && single.edges(single.position(right - 1)).leftCover)
+      assertFalse(even.rightCover || odd.leftCover)
+    }
+  }
+
+  @Test fun aStoredReadingMethodNeverReopensTheFirstUsePrompt() {
+    assertEquals(MushafSource.ASK, MushafSource.resolve(null, false))
+    assertEquals(MushafSource.OFFLINE, MushafSource.resolve(null, true))
+    assertEquals(MushafSource.ONLINE, MushafSource.resolve(true, false))
+    assertEquals(MushafSource.ONLINE, MushafSource.resolve(true, true))
+    assertEquals(MushafSource.OFFLINE, MushafSource.resolve(false, true))
+    assertEquals(MushafSource.NEEDS_FILE, MushafSource.resolve(false, false))
+  }
 }

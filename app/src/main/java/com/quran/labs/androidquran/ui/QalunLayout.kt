@@ -17,9 +17,21 @@ internal class QalunLayout(val dual: Boolean) {
     return if (dual) listOf(right + 1, right) else listOf(right)
   }
 
+  // The artwork follows the leaf, even when the pager shows just one page.
+  fun edges(position: Int): QalunEdges {
+    val pages = pagesFromLeft(position)
+    return QalunEdges(
+      leftCover = pages.first() % 2 == 0,
+      rightCover = pages.last() % 2 == 1,
+      foldBefore = pages.indexOfFirst { it % 2 == 1 }
+    )
+  }
+
   fun focusedPage(position: Int, previous: Int): Int =
     if (this.position(previous) == position) previous else first(position)
 }
+
+internal data class QalunEdges(val leftCover: Boolean, val rightCover: Boolean, val foldBefore: Int)
 
 /**
  * Blank side margins of the original PDF at a reference width of 1548 pixels.

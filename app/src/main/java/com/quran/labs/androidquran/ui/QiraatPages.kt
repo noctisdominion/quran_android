@@ -65,26 +65,22 @@ internal class QiraatPages(
       layoutDirection = View.LAYOUT_DIRECTION_LTR
     }
 
-    fun bind(dual: Boolean) {
-      if (dual) {
-        leftEdge.scaleType = ImageView.ScaleType.FIT_XY
-        rightEdge.scaleType = ImageView.ScaleType.FIT_XY
-        addView(leftEdge, edge, -1)
-      }
+    fun bind(edges: QalunEdges) {
+      leftEdge.scaleType = ImageView.ScaleType.FIT_XY
+      rightEdge.scaleType = ImageView.ScaleType.FIT_XY
+      if (edges.leftCover) addView(leftEdge, edge, -1)
       leaves.forEachIndexed { index, leaf ->
-        if (index == 1) addView(line, 1, -1)
+        if (index == edges.foldBefore) addView(line, 1, -1)
         addView(leaf.frame, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
       }
-      if (dual) addView(rightEdge, edge, -1)
+      if (edges.rightCover) addView(rightEdge, edge, -1)
     }
 
     fun theme(settings: QuranSettings) {
-      if (leaves.size == 2) {
-        val night = settings.isNightMode
-        leftEdge.setImageResource(if (night) R.drawable.night_left_border else R.drawable.border_left)
-        rightEdge.setImageResource(if (night) R.drawable.night_right_border else R.drawable.border_right)
-        line.setBackgroundColor(if (night) Color.argb(settings.pageTextBrightness, 255, 255, 255) else Color.BLACK)
-      }
+      val night = settings.isNightMode
+      leftEdge.setImageResource(if (night) R.drawable.night_left_border else R.drawable.border_left)
+      rightEdge.setImageResource(if (night) R.drawable.night_right_border else R.drawable.border_right)
+      line.setBackgroundColor(if (night) Color.argb(settings.pageTextBrightness, 255, 255, 255) else Color.BLACK)
       leaves.forEach { it.image.applyTheme() }
     }
   }
@@ -108,7 +104,7 @@ internal class QiraatPages(
     for (number in layout.pagesFromLeft(position)) {
       spread.leaves.add(createLeaf(container, number))
     }
-    spread.bind(layout.dual)
+    spread.bind(layout.edges(position))
     spread.theme(settings)
     active.add(spread)
     container.addView(spread)
@@ -119,7 +115,7 @@ internal class QiraatPages(
     val frame = FrameLayout(container.context)
     frame.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
     val trim = if (layout.dual) QalunMargins.FULL else margins[number - 1]
-    val image = StudyImage(container.context, regions[number].orEmpty(), trim)
+    val image = StudyImage(container.context, regions[number].orEmpty(), trim, number % 2 == 1)
     val leaf = Leaf(frame, image)
     val progress = ProgressBar(container.context)
     image.contentDescription = container.context.getString(R.string.qiraat_page, number, QalunEdition.COUNT)
@@ -174,7 +170,8 @@ internal class QiraatPages(
 private class StudyImage(
   context: Context,
   private val regions: List<StudyRegion>,
-  private val margins: QalunMargins
+  private val margins: QalunMargins,
+  private val foldOnLeft: Boolean
 ) : AppCompatImageView(context) {
   private var fit = PageFit(1f, 0f, 0f)
   private val paper = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) }
@@ -240,9 +237,13 @@ private class StudyImage(
       settings.isLightPage && !settings.useOldBackground() -> {
         clearColorFilter()
         setBackgroundColor(Color.WHITE)
-        // Shade the paper across the whole leaf, including the area outside the PDF.
-        if (width > 0) paper.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
-          intArrayOf(0xffefe9dd.toInt(), 0xfffffefa.toInt(), 0xffefe9dd.toInt()), null, Shader.TileMode.CLAMP)
+        // Same stops and direction as QuranDisplayHelper, multiplied into the PDF's white paper.
+        if (width > 0) {
+          val fold = if (foldOnLeft) 0f else width.toFloat()
+          paper.shader = LinearGradient(fold, 0f, width - fold, 0f,
+            intArrayOf(0xffdcdad5.toInt(), 0xfffdfdf4.toInt(), Color.WHITE, 0xfffdfbef.toInt()),
+            floatArrayOf(0f, 0.18f, 0.48f, 1f), Shader.TileMode.CLAMP)
+        }
       }
       else -> {
         val color = if (settings.isLightPage) ContextCompat.getColor(context,

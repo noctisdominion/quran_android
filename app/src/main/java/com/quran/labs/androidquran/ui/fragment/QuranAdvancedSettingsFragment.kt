@@ -66,6 +66,7 @@ class QuranAdvancedSettingsFragment : PreferenceFragmentCompat() {
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     addPreferencesFromResource(R.xml.quran_advanced_preferences)
+    if (com.quran.labs.androidquran.BuildConfig.FLAVOR == "madani") labelReaderSettings(preferenceScreen)
     val context: Context = requireActivity()
     appContext = context.applicationContext
 

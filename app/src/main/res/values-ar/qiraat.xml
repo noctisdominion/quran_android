@@ -33,6 +33,24 @@
   <string name="qiraat_no_surah">لا توجد سورة مطابقة</string>
   <string name="qiraat_page_short">صفحة %1$s</string>
   <string name="qiraat_pair">%1$s · %2$s</string>
-  <string name="qiraat_night">القراءة الليلية</string>
   <string name="qiraat_no_translation">لا تتوفر ترجمة لهذه النسخة من مصحف قالون حاليًا. يلزم أولًا مطابقة مواضع الآيات مع الترجمة.</string>
+  <string name="qiraat_shared">مشترك بين الوضعين</string>
+  <string name="qiraat_regular_only">الوضع العادي فقط</string>
+  <string name="qiraat_qalun_only">قالون فقط</string>
+  <string name="qiraat_audio_stream">الاستماع عبر الإنترنت</string>
+  <string name="qiraat_settings_title">القراءات · قالون عن نافع</string>
+  <string name="qiraat_source">طريقة قراءة المصحف</string>
+  <string name="qiraat_choose_source">اختر عند فتح هذا المصحف لأول مرة</string>
+  <string name="qiraat_offline">القراءة دون اتصال</string>
+  <string name="qiraat_needs_file">القراءة دون اتصال · يلزم تحميل المصحف</string>
+  <string name="qiraat_file">المصحف المحمّل</string>
+  <string name="qiraat_copy_ready">تم التحميل (١٩٦ م.ب) · اضغط للحذف</string>
+  <string name="qiraat_resume_copy">تم تحميل %1$d٪ · اضغط للمتابعة</string>
+  <string name="qiraat_delete">حذف النسخة المحمّلة</string>
+  <string name="qiraat_delete_message">هل تريد حذف مصحف قالون المحمّل والتحويل إلى القراءة عبر الإنترنت؟ ستبقى علاماتك وآخر صفحة قرأتها محفوظة.</string>
+  <string name="qiraat_copy_prompt">هل تريد تحميل مصحف قالون (١٩٦ م.ب) وقراءته دون اتصال؟</string>
+  <string name="qiraat_retry_file">اضغط على قالون لإعادة التحميل أو غيّر طريقة القراءة من الإعدادات.</string>
+  <string name="qiraat_file_error">تعذّر فتح النسخة المحمّلة. يمكنك اختيار القراءة عبر الإنترنت أو إدارة الملف من الإعدادات.</string>
+  <string name="qiraat_source_note">تُحفظ طريقة القراءة وآخر صفحة والعلامات لكل رواية على حدة.</string>
+  <string name="qiraat_copy_failed">توقّف التحميل. اضغط على المصحف المحمّل في الإعدادات لإعادة المحاولة.</string>
 </resources>

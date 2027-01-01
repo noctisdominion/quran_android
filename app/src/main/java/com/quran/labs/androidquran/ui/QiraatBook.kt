@@ -106,11 +106,10 @@ class QiraatBook(application: Application) : AndroidViewModel(application) {
   private val current = MutableStateFlow<StudyState>(StudyState.Choose())
   internal val state = current.asStateFlow()
   private var active: StudyDocument? = null
-  internal val installed: Boolean get() = file.length() == QalunFile.BYTES
 
   internal fun open(online: Boolean = false) {
-    val switching = active is QalunStream && !online && installed
-    if (current.value is StudyState.Loading || (active != null && !switching)) return
+    if (current.value is StudyState.Loading) return
+    if (active != null && (active is QalunStream) == online) return
     current.value = StudyState.Loading
     viewModelScope.launch {
       var pending: StudyDocument? = null
@@ -119,10 +118,13 @@ class QiraatBook(application: Application) : AndroidViewModel(application) {
           pending = if (online) QalunStream(getApplication<Application>()) else LocalStudyDocument(file)
         }
         val book = checkNotNull(pending)
-        active?.close()
+        val old = active
         active = book
         pending = null
         current.value = StudyState.Reading(book)
+        if (old != null) {
+          Dispatchers.IO.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable { old.close() })
+        }
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
